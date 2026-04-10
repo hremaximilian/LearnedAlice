@@ -1,4 +1,4 @@
-# ML Price Direction Predictor
+# LearnedAlice
 
 A machine-learning prediction tool for the [OpenAlice](https://github.com/TraderAlice/OpenAlice) trading platform. It trains a classifier on historical OHLCV data using features derived from technical indicators, then predicts whether a security's price will move **UP** or **DOWN** over a configurable forward horizon.
 
@@ -19,7 +19,6 @@ The tool is designed as a drop-in module that follows the same factory pattern a
 - [Tool Input Schema](#tool-input-schema)
 - [Tool Output](#tool-output)
 - [Usage Examples](#usage-examples)
-- [Design Decisions](#design-decisions)
 - [License](#license)
 
 ---
@@ -41,10 +40,10 @@ src/
 ├── domain/
 │   └── prediction/
 │       ├── types.ts              # Shared types (ClassifierType, TrainedModel, PredictionResult, ...)
-│       ├── feature-engineer.ts   # OHLCV → normalised feature vectors using technical indicators
+│       ├── feature-engineer.ts   # OHLCV -> normalised feature vectors using technical indicators
 │       ├── model.ts              # 5 classifier backends + unified train/predict API
 │       ├── tuner.ts              # Random search hyperparameter optimisation with k-fold CV
-│       ├── pipeline.ts           # Orchestrator: fetch → features → train/tune → predict
+│       ├── pipeline.ts           # Orchestrator: fetch -> features -> train/tune -> predict
 │       └── index.ts              # Barrel export
 └── tool/
     └── predict.ts                # Vercel AI SDK tool layer (Zod schema + factory function)
@@ -58,7 +57,7 @@ src/
                    ┌─────────────────────────────────────────────┐
                    │           predict.ts (Tool Layer)           │
                    │  createPredictTools(equity, crypto, ...)   │
-                   │  Zod inputSchema → execute()                │
+                   │  Zod inputSchema -> execute()               │
                    └──────────────────┬──────────────────────────┘
                                       │
                                       ▼
@@ -66,11 +65,11 @@ src/
                    │           pipeline.ts (Orchestrator)        │
                    │                                             │
                    │  1. Fetch OHLCV via IndicatorContext        │
-                   │  2. buildDataset() → FeatureRow[]           │
+                   │  2. buildDataset() -> FeatureRow[]           │
                    │  3. autoTune?                               │
-                   │     ├─ YES → tuner.tuneModel()              │
+                   │     +-- YES -> tuner.tuneModel()            │
                    │     │         (random search + k-fold CV)   │
-                   │     └─ NO  → model.trainModel()             │
+                   │     +-- NO  -> model.trainModel()           │
                    │  4. model.predictProbability()              │
                    │  5. Return PredictionResult                 │
                    └──────┬─────────────────────┬────────────────┘
@@ -102,7 +101,7 @@ src/
 | `knn` | K-Nearest Neighbours, inverse-distance weighted | Non-parametric, lazy learning. Permutation importance. | k=7, distance-weighted=true |
 | `gradient-boosted-trees` | Sequential shallow regression trees on log-odds residuals | Often highest accuracy on tabular data. Permutation importance. | 80 trees, max_depth=4, min_samples=5, lr=0.1 |
 
-All classifiers output a probability in `(0, 1)` via the unified `predictProbability(model, features)` function. Values ≥ 0.5 predict UP; values < 0.5 predict DOWN.
+All classifiers output a probability in `(0, 1)` via the unified `predictProbability(model, features)` function. Values >= 0.5 predict UP; values < 0.5 predict DOWN.
 
 ---
 
@@ -130,8 +129,8 @@ The feature engineering module (`feature-engineer.ts`) computes approximately **
 ### Oscillator / Momentum Features
 | Feature | Description | Normalisation |
 |---|---|---|
-| `rsi14` | 14-period RSI | Mapped from [0,100] → [-1,1] |
-| `rsi7` | 7-period RSI | Mapped from [0,100] → [-1,1] |
+| `rsi14` | 14-period RSI | Mapped from [0,100] to [-1,1] |
+| `rsi7` | 7-period RSI | Mapped from [0,100] to [-1,1] |
 
 ### Volatility / Band Features
 | Feature | Description | Normalisation |
@@ -170,11 +169,11 @@ When `autoTune: true` is set, the pipeline invokes `tuneModel()` from `tuner.ts`
 
 | Classifier | Hyperparameters Tuned |
 |---|---|
-| `logistic-regression` | `learningRate` (5 values), `lambdaL2` (5), `maxEpochs` (4), `patience` (4) → 400 combinations |
-| `random-forest` | `numTrees` (5), `maxDepth` (5), `minSamples` (4), `featureFraction` (5) → 500 combinations |
-| `svm` | `c` (5), `gamma` (6), `tol` (3), `maxPasses` (3) → 270 combinations |
-| `knn` | `k` (7), `distanceWeighted` (2) → 14 combinations |
-| `gradient-boosted-trees` | `numTrees` (5), `maxDepth` (5), `minSamples` (4), `learningRate` (5) → 500 combinations |
+| `logistic-regression` | `learningRate` (5 values), `lambdaL2` (5), `maxEpochs` (4), `patience` (4) -> 400 combinations |
+| `random-forest` | `numTrees` (5), `maxDepth` (5), `minSamples` (4), `featureFraction` (5) -> 500 combinations |
+| `svm` | `c` (5), `gamma` (6), `tol` (3), `maxPasses` (3) -> 270 combinations |
+| `knn` | `k` (7), `distanceWeighted` (2) -> 14 combinations |
+| `gradient-boosted-trees` | `numTrees` (5), `maxDepth` (5), `minSamples` (4), `learningRate` (5) -> 500 combinations |
 
 ### Default Tuning Budget
 
@@ -233,33 +232,33 @@ Internally, it builds an `IndicatorContext` (the same abstraction used by `analy
 
 ### Domain Layer
 
-#### `buildDataset(data, lookbackBars, forwardBars)` → `Dataset`
+#### `buildDataset(data, lookbackBars, forwardBars)` -> `Dataset`
 
 Slides a window across OHLCV data, computes features, and labels each row.
 
-#### `computeWindowFeatures(windowData, fullData, windowEnd)` → `Record<string, number>`
+#### `computeWindowFeatures(windowData, fullData, windowEnd)` -> `Record<string, number>`
 
 Computes features for a single lookback window. Used both during dataset construction and for predicting on the latest bar.
 
-#### `trainModel(dataset, modelType, options?)` → `TrainedModel`
+#### `trainModel(dataset, modelType, options?)` -> `TrainedModel`
 
 Trains a classifier. Dispatches to the appropriate backend based on `modelType`.
 
-#### `predictProbability(model, featureVector)` → `number`
+#### `predictProbability(model, featureVector)` -> `number`
 
 Predicts the probability of price going UP (0 to 1). Dispatches inference based on `model.modelType`.
 
-#### `tuneModel(dataset, modelType, options?)` → `TuningResult`
+#### `tuneModel(dataset, modelType, options?)` -> `TuningResult`
 
 Performs hyperparameter tuning via random search + k-fold CV. Returns the best model retrained on the full dataset.
 
-#### `runPredictionPipeline(request, context)` → `Promise<PredictionResult>`
+#### `runPredictionPipeline(request, context)` -> `Promise<PredictionResult>`
 
 End-to-end orchestrator. Fetches data, engineers features, trains (or tunes + trains), predicts, and assembles the result.
 
 ### Tool Layer
 
-#### `createPredictTools(...clients)` → `Record<string, Tool>`
+#### `createPredictTools(...clients)` -> `Record<string, Tool>`
 
 Returns a `predictPriceDirection` tool for the Vercel AI SDK.
 
@@ -269,7 +268,7 @@ Returns a `predictPriceDirection` tool for the Vercel AI SDK.
 
 | Parameter | Type | Default | Description |
 |---|---|---|---|
-| `asset` | `'equity' \| 'crypto' \| 'currency' \| 'commodity'` | required | Asset class — determines which data source to use |
+| `asset` | `'equity' \| 'crypto' \| 'currency' \| 'commodity'` | required | Asset class -- determines which data source to use |
 | `symbol` | `string` | required | Ticker symbol, e.g. `"AAPL"`, `"BTCUSD"`, `"EURUSD"` |
 | `interval` | `string` | required | K-line interval, e.g. `"1d"`, `"1h"`, `"1w"` |
 | `lookbackBars` | `integer [20..200]` | `50` | Number of historical bars per feature window |
@@ -404,34 +403,8 @@ const result = await predictPriceDirection({
 
 ---
 
-## Design Decisions
-
-### Why zero external ML dependencies?
-
-The tool is designed to be self-contained within the OpenAlice monorepo. All five classifiers are implemented from scratch in TypeScript. This ensures:
-- No native binary dependencies (portable across platforms).
-- No version conflict issues with the existing `package.json`.
-- Full control over serialisation and inference behaviour.
-- Easy to audit and understand.
-
-### Why random search instead of grid search?
-
-Random search is more sample-efficient than grid search when only a few hyperparameters significantly affect performance (Bergstra & Bengio, 2012). With 12 trials and 5-fold CV, the tuner evaluates 60 train/test cycles — a practical budget for real-time tool invocation.
-
-### Why permutation importance for tree models?
-
-Permutation feature importance is model-agnostic and works correctly for any classifier, unlike Gini importance which is biased toward high-cardinality features. The implementation shuffles each feature column on the held-out test set and measures the accuracy drop.
-
-### Why normalise features to roughly [-1, 1]?
-
-Gradient descent converges faster when features are on similar scales. The logistic regression and SVM backends benefit directly. Tree-based models are scale-invariant but consistent normalisation makes feature importance scores more comparable.
-
-### Why logistic regression as default?
-
-It is the fastest to train, produces interpretable weights, and serves as a strong baseline. The AI agent can upgrade to more complex models when the situation warrants it.
-
----
-
 ## License
 
-This module is part of the OpenAlice project. See the upstream repository for license information.
+LearnedAlice is free software: you can redistribute it and/or modify it under the terms of the **GNU Affero General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version**.
+
+This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the [GNU Affero General Public License](https://www.gnu.org/licenses/agpl-3.0.en.html) for more details.
