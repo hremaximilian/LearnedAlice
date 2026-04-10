@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Thomas Liu
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * Multi-Classifier Model — trains and evaluates multiple ML classifiers.
  *

@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Thomas Liu
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * Prediction barrel export — public API for the prediction subsystem.
  */

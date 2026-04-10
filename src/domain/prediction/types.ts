@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Thomas Liu
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * Prediction Types — type definitions for the ML-based price prediction subsystem.
  *
