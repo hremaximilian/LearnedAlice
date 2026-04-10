@@ -1,8 +1,8 @@
 # LearnedAlice
 
-A machine-learning prediction tool for the [OpenAlice](https://github.com/TraderAlice/OpenAlice) trading platform. It trains a classifier on historical OHLCV data using features derived from technical indicators, then predicts whether a security's price will move **UP** or **DOWN** over a configurable forward horizon.
+An ML-powered price direction prediction module for the [OpenAlice](https://github.com/TraderAlice/OpenAlice) trading platform. It trains a classifier on historical OHLCV data using features derived from technical indicators, then predicts whether a security's price will move **UP** or **DOWN** over a configurable forward horizon.
 
-The tool is designed as a drop-in module that follows the same factory pattern as the existing `analysis.ts` tool in OpenAlice and integrates with the Vercel AI SDK `ToolCenter`.
+LearnedAlice installs into the OpenAlice monorepo as a drop-in module. It reuses the indicator functions (`SMA`, `EMA`, `RSI`, `BBANDS`, `MACD`, `ATR`) already present in OpenAlice's `analysis` domain and follows the same `createXxxTools(clients)` factory pattern as `analysis.ts`. Once registered in the `ToolCenter`, the `predictPriceDirection` tool becomes available to the AI agent alongside the existing 42 tools.
 
 ---
 
@@ -26,10 +26,10 @@ The tool is designed as a drop-in module that follows the same factory pattern a
 ## Features
 
 - **Five classifier backends** — Logistic Regression, Random Forest, SVM (RBF kernel), K-Nearest Neighbours, and Gradient Boosted Trees. All implemented from scratch with **zero external ML dependencies**.
-- **Technical indicator features** — SMA, EMA, RSI, Bollinger Bands, MACD, ATR, volume metrics, and price return features. Reuses the indicator functions from OpenAlice's `analysis` domain.
+- **Technical indicator features** — SMA, EMA, RSI, Bollinger Bands, MACD, ATR, volume metrics, and price return features. Reuses the indicator functions from OpenAlice's `analysis` domain (`src/domain/analysis/indicator/functions/`).
 - **Hyperparameter optimisation** — Random search with k-fold cross-validation. Per-classifier search spaces, configurable trial budget.
 - **Comprehensive evaluation** — Accuracy, precision, recall, F1, confusion matrix on a held-out test set. Permutation-based feature importance for all models.
-- **OpenAlice-compatible** — Same `createXxxTools(clients)` factory pattern, Vercel AI SDK `tool()` wrapper with Zod schemas, `IndicatorContext` data access. Register in `ToolCenter` alongside the existing tools.
+- **Verified integration** — Tested against OpenAlice v0.9.0-beta.10. Adds the `predictPriceDirection` tool to the `ToolCenter` (tool count increases from 42 to 43). Build produces no errors; server starts normally on ports 3001 (MCP), 3002 (Web UI).
 
 ---
 
@@ -198,22 +198,82 @@ When `autoTune: true` is set, the pipeline invokes `tuneModel()` from `tuner.ts`
 
 ## Integration with OpenAlice
 
-### Registering the Tool
+### Prerequisites
 
-During bootstrap, add alongside the existing tools:
+- OpenAlice v0.9.0-beta.10 (or compatible)
+- Node.js 22+
+- pnpm 10+
+
+### Installation Steps
+
+**1. Copy the domain layer** into OpenAlice's source tree:
+
+```bash
+# From the OpenAlice repository root
+mkdir -p src/domain/prediction
+cp <learned-alice>/src/domain/prediction/*.ts src/domain/prediction/
+```
+
+This places 6 files alongside the existing domains (`analysis`, `trading`, `brain`, ...):
+
+```
+src/domain/prediction/
+  types.ts              # ClassifierType, TrainedModel, PredictionResult, ...
+  feature-engineer.ts   # Imports SMA/EMA/RSI/BBANDS/MACD/ATR from ../analysis/indicator/functions/
+  model.ts              # 5 classifier backends, zero external deps
+  tuner.ts              # Random search + k-fold CV hyperparameter optimisation
+  pipeline.ts           # Orchestrator: fetch -> features -> train/tune -> predict
+  index.ts              # Barrel export
+```
+
+All relative imports (`../analysis/indicator/types`, `../analysis/indicator/functions/statistics`, etc.) resolve against OpenAlice's existing directory structure without modification.
+
+**2. Copy the tool layer:**
+
+```bash
+cp <learned-alice>/src/tool/predict.ts src/tool/predict.ts
+```
+
+The tool file uses the `@/` path alias (configured in OpenAlice's `tsconfig.json`) to import types:
 
 ```typescript
-import { createPredictTools } from '@/tool/predict.js'
+import type { EquityClientLike, CryptoClientLike, ... } from '@/domain/market-data/client/types'
+import type { IndicatorContext, OhlcvData } from '@/domain/analysis/indicator/types'
+```
 
-toolCenter.register(
-  createPredictTools(equityClient, cryptoClient, currencyClient, commodityClient),
-  'prediction',
-)
+**3. Register in `src/main.ts`:**
+
+Add the import alongside the other tool imports (near line 29):
+
+```typescript
+import { createAnalysisTools } from './tool/analysis.js'
+import { createPredictTools } from './tool/predict.js'   // <-- add this line
+```
+
+Register the tool in the tool registration block (near line 218):
+
+```typescript
+toolCenter.register(createAnalysisTools(equityClient, cryptoClient, currencyClient, commodityClient), 'analysis')
+toolCenter.register(createPredictTools(equityClient, cryptoClient, currencyClient, commodityClient), 'prediction')  // <-- add this line
+```
+
+**4. Build and verify:**
+
+```bash
+pnpm build && pnpm dev
+```
+
+Expected startup log:
+
+```
+tool-center: 43 tools registered     # was 42 before LearnedAlice
+plugin started: mcp
+web plugin listening on http://localhost:3002
 ```
 
 ### Dependency Injection
 
-`createPredictTools` accepts the same four data clients as `createAnalysisTools`:
+`createPredictTools` accepts the same four data clients as `createAnalysisTools`, which are already instantiated in `main.ts`:
 
 ```typescript
 export function createPredictTools(
@@ -224,7 +284,7 @@ export function createPredictTools(
 )
 ```
 
-Internally, it builds an `IndicatorContext` (the same abstraction used by `analysis.ts`) that routes data fetching to the correct client based on the `asset` parameter.
+Internally, it builds an `IndicatorContext` (the same abstraction used by `analysis.ts`) that routes data fetching to the correct client based on the `asset` parameter. No additional configuration or API keys are required beyond what OpenAlice already provides.
 
 ---
 
